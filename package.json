@@ -1,0 +1,18 @@
+{
+    "name": "garage-monorepo",
+    "version": "1.0.0",
+    "scripts": {
+        "build": "cd client && npm install && npm run build",
+        "postinstall": "cd server && npm install"
+    },
+    "dependencies": {
+        "@clerk/clerk-sdk-node": "^4.13.23",
+        "cors": "^2.8.5",
+        "dotenv": "^17.2.3",
+        "express": "^5.2.1",
+        "mongoose": "^9.0.1"
+    },
+    "engines": {
+        "node": ">=18.x"
+    }
+}
