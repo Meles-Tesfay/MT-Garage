@@ -69,7 +69,7 @@ const Employees = () => {
 
     const handleOpenCreate = () => {
         setEditingId(null);
-        setFormData({ firstName: '', lastName: '', email: '', role: 'Employee', phone: '' });
+        setFormData({ firstName: '', lastName: '', email: '', role: 'Employee', phone: '', password: '' });
         setIsModalOpen(true);
     };
 
@@ -80,7 +80,8 @@ const Employees = () => {
             lastName: employee.lastName,
             email: employee.email,
             role: employee.role,
-            phone: employee.phone || ''
+            phone: employee.phone || '',
+            password: ''
         });
         setIsModalOpen(true);
     };
