@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Search, Plus, Filter, Phone, Mail, Car, Users, Loader2, Edit2, Trash2, History, X } from 'lucide-react';
-import { useAuth, useUser } from '@clerk/clerk-react';
+import { useAuth } from '../contexts/AuthContext';
 import { Loader } from '../components/Loader';
 import { toast } from 'react-toastify';
 import { Navigate } from 'react-router-dom';
 import Modal from '../components/Modal';
+import { getUserRole, isAdmin, isManager } from '../utils/roles';
 
 interface Customer {
     _id: string;
@@ -36,9 +37,9 @@ interface OrderHistoryItem {
 }
 
 const Customers = () => {
-    const { getToken } = useAuth();
-    const { user } = useUser();
-    const role = (user?.publicMetadata?.role as string) || 'Admin';
+    const { token, user } = useAuth();
+    
+    const role = getUserRole(user?.role);
 
     if (role === 'Customer') {
         return <Navigate to="/dashboard" replace />;
@@ -68,8 +69,9 @@ const Customers = () => {
     });
 
     // role is already declared above for the redirect check
-    const isAdmin = role === 'Admin';
-    const canEdit = role === 'Admin' || role === 'Manager';
+    const canEdit = isManager(role);
+    const canDelete = isAdmin(role);
+    const admin = canDelete;
 
     const [vehicleData, setVehicleData] = useState({
         year: '',
@@ -86,7 +88,6 @@ const Customers = () => {
 
     const fetchCustomers = async () => {
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/customers`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -107,7 +108,6 @@ const Customers = () => {
         setIsHistoryOpen(true);
         setHistoryLoading(true);
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/orders/history/${customer._id}`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -125,7 +125,7 @@ const Customers = () => {
 
     useEffect(() => {
         fetchCustomers();
-    }, [getToken]);
+    }, [token]);
 
     const handleOpenCreate = () => {
         setEditingId(null);
@@ -147,14 +147,13 @@ const Customers = () => {
     };
 
     const handleDelete = async (id: string) => {
-        if (!isAdmin) {
+        if (!admin) {
             toast.error("Only Admins can delete customers.");
             return;
         }
         if (!confirm("Are you sure you want to delete this customer? This cannot be undone.")) return;
 
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/customers/${id}`, {
                 method: 'DELETE',
                 headers: { Authorization: `Bearer ${token}` }
@@ -176,7 +175,6 @@ const Customers = () => {
         e.preventDefault();
         setSubmitting(true);
         try {
-            const token = await getToken();
             const url = editingId ? `${apiUrl}/customers/${editingId}` : `${apiUrl}/customers`;
             const method = editingId ? 'PUT' : 'POST';
 
@@ -348,7 +346,7 @@ const Customers = () => {
                                                     <Edit2 className="w-4 h-4" />
                                                 </button>
                                             )}
-                                            {isAdmin && (
+                                            {admin && (
                                                 <button
                                                     onClick={() => handleDelete(customer._id)}
                                                     className="p-2 hover:bg-red-500/10 rounded-lg transition-colors text-muted-foreground hover:text-red-400"

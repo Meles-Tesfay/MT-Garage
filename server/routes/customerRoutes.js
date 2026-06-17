@@ -1,15 +1,22 @@
 const express = require('express');
 const router = express.Router();
-const { getCustomers, createCustomer, getCustomerById, updateCustomer, deleteCustomer } = require('../controllers/customerController');
-const { requireAuth } = require('../middleware/auth');
+const {
+  getMyProfile,
+  getCustomers,
+  createCustomer,
+  getCustomerById,
+  updateCustomer,
+  deleteCustomer,
+} = require('../controllers/customerController');
+const { requireAuth, requireStaff, requireAdmin } = require('../middleware/auth');
 
-// Protected routes
 router.use(requireAuth);
 
-router.get('/', getCustomers);
-router.post('/', createCustomer);
-router.get('/:id', getCustomerById);
-router.put('/:id', updateCustomer);
-router.delete('/:id', deleteCustomer); // Delete Route
+router.get('/me', getMyProfile); // must be BEFORE /:id
+router.get('/', requireStaff, getCustomers);
+router.post('/', requireStaff, createCustomer);
+router.get('/:id', requireStaff, getCustomerById);
+router.put('/:id', requireStaff, updateCustomer);
+router.delete('/:id', requireAdmin, deleteCustomer);
 
 module.exports = router;

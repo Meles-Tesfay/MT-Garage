@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom';
-import { useAuth, UserButton } from '@clerk/clerk-react';
+import { useAuth } from '../contexts/AuthContext';
 import { Menu, X, Car } from 'lucide-react';
 import { useState } from 'react';
 
 const Navbar = () => {
-    const { isSignedIn } = useAuth();
+    const { isAuthenticated, logout, user } = useAuth();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
 
     const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
@@ -41,7 +41,7 @@ const Navbar = () => {
                             </Link>
                         ))}
 
-                        {isSignedIn ? (
+                        {isAuthenticated ? (
                             <div className="flex items-center gap-4">
                                 <Link
                                     to="/dashboard"
@@ -49,7 +49,9 @@ const Navbar = () => {
                                 >
                                     Dashboard
                                 </Link>
-                                <UserButton />
+                                <button onClick={logout} className="text-sm font-medium text-red-400 hover:text-red-300">
+                                    Logout
+                                </button>
                             </div>
                         ) : (
                             <Link
@@ -87,7 +89,7 @@ const Navbar = () => {
                                 {link.name}
                             </Link>
                         ))}
-                        {isSignedIn ? (
+                        {isAuthenticated ? (
                             <>
                                 <Link
                                     to="/dashboard"
@@ -97,7 +99,9 @@ const Navbar = () => {
                                     Dashboard
                                 </Link>
                                 <div className="px-3 py-2">
-                                    <UserButton />
+                                    <button onClick={logout} className="text-sm font-medium text-red-400 hover:text-red-300">
+                                        Logout
+                                    </button>
                                 </div>
                             </>
                         ) : (

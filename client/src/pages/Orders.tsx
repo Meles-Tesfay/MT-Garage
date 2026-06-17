@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Loader } from '../components/Loader';
 import { Plus, Calendar, ShoppingCart, Loader2, User, Clock, DollarSign, Printer } from 'lucide-react';
-import { useAuth, useUser } from '@clerk/clerk-react';
+import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
 import { Navigate } from 'react-router-dom';
 import Modal from '../components/Modal';
+import { getUserRole, isManager } from '../utils/roles';
 
 interface Order {
     _id: string;
@@ -51,15 +52,15 @@ interface Employee {
 }
 
 const Orders = () => {
-    const { getToken } = useAuth();
-    const { user } = useUser();
-    const role = (user?.publicMetadata?.role as string) || 'Admin';
+    const { token, user } = useAuth();
+    
+    const role = getUserRole(user?.role);
 
     if (role === 'Customer') {
         return <Navigate to="/dashboard" replace />;
     }
 
-    const canEdit = ['Admin', 'Manager'].includes(role);
+    const canEdit = isManager(role);
 
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);
@@ -99,7 +100,6 @@ const Orders = () => {
 
     const fetchData = async () => {
         try {
-            const token = await getToken();
             const headers = { Authorization: `Bearer ${token}` };
 
             const [ordersRes, clientsRes, employeesRes] = await Promise.all([
@@ -133,7 +133,7 @@ const Orders = () => {
 
     useEffect(() => {
         fetchData();
-    }, [getToken]);
+    }, [token]);
 
     const handlePrintInvoice = (order: Order) => {
         setItemsToPrint(order);
@@ -146,7 +146,6 @@ const Orders = () => {
         e.preventDefault();
         setSubmitting(true);
         try {
-            const token = await getToken();
 
             // Handle New Vehicle Logic
             let vehicleData = undefined;
@@ -236,7 +235,6 @@ const Orders = () => {
 
     const updateStatus = async (orderId: string, newStatus: string) => {
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/orders/${orderId}`, {
                 method: 'PUT',
                 headers: {

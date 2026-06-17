@@ -1,8 +1,9 @@
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, ShoppingCart, Settings, LogOut, Briefcase, Package, Calendar, Car, PenTool, Info, Star } from 'lucide-react'; // Import Star
-import { useClerk, useUser } from '@clerk/clerk-react';
+import { LayoutDashboard, Users, ShoppingCart, Settings, LogOut, Briefcase, Package, Calendar, Car, PenTool, Info, Star, BarChart3 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { getUserRole, isAdmin, canManageReports } from '../utils/roles';
 
 function cn(...inputs: (string | undefined | null | false)[]) {
     return twMerge(clsx(inputs));
@@ -10,13 +11,11 @@ function cn(...inputs: (string | undefined | null | false)[]) {
 
 const Sidebar = () => {
     const location = useLocation();
-    const { signOut } = useClerk();
-    const { user } = useUser();
-
-    const role = (user?.publicMetadata?.role as string) || 'Admin';
+    const { user, logout } = useAuth();
+    
+    const role = getUserRole(user?.role);
     const isSuperAdmin = role === 'Super Admin';
-    const isAdmin = role === 'Admin' || isSuperAdmin;
-    const isEmployee = role === 'Employee' || isAdmin;
+    const admin = isAdmin(role);
     const isCustomer = role === 'Customer';
 
     const links = [
@@ -28,9 +27,10 @@ const Sidebar = () => {
         { name: 'Requests', path: '/requests', icon: PenTool, hidden: isCustomer },
         { name: 'Status', path: '/status', icon: Info, hidden: isCustomer },
         { name: 'Orders', path: '/orders', icon: ShoppingCart, hidden: isCustomer },
-        { name: 'Employees', path: '/employees', icon: Briefcase, hidden: !isAdmin },
+        { name: 'Employees', path: '/employees', icon: Briefcase, hidden: !admin },
         { name: 'Inventory', path: '/inventory', icon: Package, hidden: isCustomer },
         { name: 'Schedule', path: '/schedule', icon: Calendar, hidden: isCustomer },
+        { name: 'Reports', path: '/reports', icon: BarChart3, hidden: !canManageReports(role) },
         { name: 'Settings', path: '/settings', icon: Settings },
     ];
 
@@ -49,7 +49,8 @@ const Sidebar = () => {
                     <div className={cn("w-2 h-2 rounded-full",
                         role === 'Super Admin' ? "bg-yellow-400 animate-pulse" :
                             role === 'Admin' ? "bg-red-400" :
-                                role === 'Manager' ? "bg-purple-400" : "bg-blue-400")
+                                role === 'Manager' ? "bg-purple-400" :
+                                    role === 'Customer' ? "bg-green-400" : "bg-blue-400")
                     } />
                     <span className="text-xs font-medium text-muted-foreground capitalize">{role} Workspace</span>
                 </div>
@@ -78,7 +79,7 @@ const Sidebar = () => {
 
             <div className="mt-auto">
                 <button
-                    onClick={() => signOut()}
+                    onClick={() => logout()}
                     className="flex items-center gap-3 px-4 py-3 w-full text-red-400 hover:bg-red-500/10 rounded-xl transition-colors"
                 >
                     <LogOut className="w-5 h-5" />

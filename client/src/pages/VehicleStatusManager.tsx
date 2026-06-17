@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Loader } from '../components/Loader';
-import { useAuth } from '@clerk/clerk-react';
+import { useAuth } from '../contexts/AuthContext';
+import { Navigate } from 'react-router-dom';
 import { Search, Car, AlertTriangle, CheckCircle2, XCircle, Info, Save } from 'lucide-react';
 import { toast } from 'react-toastify';
+import { getUserRole, isStaff } from '../utils/roles';
 
 interface Vehicle {
     _id?: string;
@@ -28,7 +30,9 @@ interface Customer {
 }
 
 const VehicleStatusManager = () => {
-    const { getToken } = useAuth();
+    const { token, user } = useAuth();
+    
+    const role = getUserRole(user?.role);
     const [customers, setCustomers] = useState<Customer[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
@@ -46,7 +50,6 @@ const VehicleStatusManager = () => {
 
     const fetchCustomers = async () => {
         try {
-            const token = await getToken();
             const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/customers`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -72,7 +75,6 @@ const VehicleStatusManager = () => {
 
         setSaving(true);
         try {
-            const token = await getToken();
             const updatedVehicles = [...selectedCustomer.vehicles];
             updatedVehicles[selectedVehicleIndex] = {
                 ...updatedVehicles[selectedVehicleIndex],
@@ -120,6 +122,10 @@ const VehicleStatusManager = () => {
             default: return 'text-gray-400 border-gray-400/20 bg-gray-400/10';
         }
     };
+
+    if (!isStaff(role)) {
+        return <Navigate to="/dashboard" replace />;
+    }
 
     return (
         <div className="p-8 space-y-8 animate-fade-in-up h-[calc(100vh-2rem)] flex flex-col">

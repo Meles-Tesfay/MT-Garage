@@ -1,6 +1,21 @@
 const Order = require('../models/Order');
 const Employee = require('../models/Employee');
 
+// @desc    Get scheduled orders
+// @route   GET /api/orders/scheduled
+const getScheduledOrders = async (req, res) => {
+  try {
+    const orders = await Order.find({ status: 'Scheduled' })
+      .populate('customer', 'firstName lastName phone')
+      .populate('employee', 'firstName lastName')
+      .sort({ 'dates.estimatedCompletion': 1 });
+
+    res.status(200).json(orders);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // @desc    Get all orders (Hide Completed > 14 days old)
 // @route   GET /api/orders
 const getOrders = async (req, res) => {
@@ -142,7 +157,8 @@ const trackOrder = async (req, res) => {
 
 module.exports = {
   getOrders,
-  getCustomerHistory, // Exported
+  getScheduledOrders,
+  getCustomerHistory,
   createOrder,
   getOrderById,
   updateOrder,

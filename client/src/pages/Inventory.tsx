@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Search, Plus, Package, Edit2, Trash2, Loader2, AlertTriangle, Save, Wallet, ShoppingCart, ArrowUp, ArrowDown } from 'lucide-react';
 import { Loader } from '../components/Loader';
-import { useAuth, useUser } from '@clerk/clerk-react';
+import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
 import Modal from '../components/Modal';
+import { getUserRole, isAdmin, isManager } from '../utils/roles';
+import { Navigate } from 'react-router-dom';
 
 interface InventoryItem {
     _id: string;
@@ -18,8 +20,8 @@ interface InventoryItem {
 }
 
 const Inventory = () => {
-    const { getToken } = useAuth();
-    const { user } = useUser();
+    const { token, user } = useAuth();
+    
 
     // Data State
     const [items, setItems] = useState<InventoryItem[]>([]);
@@ -47,14 +49,12 @@ const Inventory = () => {
 
     const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
-    // Role Check
-    const role = (user?.publicMetadata?.role as string) || 'Admin';
-    const canEdit = role === 'Admin' || role === 'Manager';
-    const canDelete = role === 'Admin';
+    const role = getUserRole(user?.role);
+    const canEdit = isManager(role);
+    const canDelete = isAdmin(role);
 
     const fetchInventory = async () => {
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/inventory`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -71,7 +71,7 @@ const Inventory = () => {
 
     useEffect(() => {
         fetchInventory();
-    }, [getToken]);
+    }, [token]);
 
     // Derived Stats
     const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
@@ -133,7 +133,6 @@ const Inventory = () => {
 
         setSubmitting(true);
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/inventory/${adjustItem._id}`, {
                 method: 'PUT',
                 headers: {
@@ -166,7 +165,6 @@ const Inventory = () => {
         if (!confirm("Are you sure? This delete is permanent.")) return;
 
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/inventory/${id}`, {
                 method: 'DELETE',
                 headers: { Authorization: `Bearer ${token}` }
@@ -187,7 +185,6 @@ const Inventory = () => {
         e.preventDefault();
         setSubmitting(true);
         try {
-            const token = await getToken();
             const url = editingId ? `${apiUrl}/inventory/${editingId}` : `${apiUrl}/inventory`;
             const method = editingId ? 'PUT' : 'POST';
 
@@ -227,6 +224,10 @@ const Inventory = () => {
         item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         item.partNumber.toLowerCase().includes(searchTerm.toLowerCase())
     );
+
+    if (role === 'Customer') {
+        return <Navigate to="/dashboard" replace />;
+    }
 
     return (
         <div className="space-y-6">

@@ -1,13 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const { getInventory, createItem, updateItem, deleteItem } = require('../controllers/inventoryController');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireStaff, requireManager, requireAdmin } = require('../middleware/auth');
 
 router.use(requireAuth);
 
-router.get('/', getInventory);
-router.post('/', createItem);
-router.put('/:id', updateItem);
-router.delete('/:id', deleteItem);
+router.get('/', requireStaff, getInventory);
+router.post('/', requireManager, createItem);
+router.put('/:id', requireManager, updateItem);
+router.delete('/:id', requireAdmin, deleteItem);
 
 module.exports = router;

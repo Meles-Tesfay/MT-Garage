@@ -7,24 +7,16 @@ const Customer = require('../models/Customer');
 const createReview = async (req, res) => {
     try {
         const { rating, comment, displayName } = req.body;
-        
-        // Ensure req.auth exists
-        if (!req.auth || !req.auth.userId) {
-            console.error("No auth user found in request");
+
+        if (!req.user || !req.user.id) {
             return res.status(401).json({ message: 'Unauthorized' });
         }
 
-        const clerkId = req.auth.userId;
-
-        const customer = await Customer.findOne({ clerkId });
+        const customer = await Customer.findById(req.user.id);
         if (!customer) {
-            console.error(`Customer not found for Clerk ID: ${clerkId}`);
-            // Fallback: If we really want to allow reviews from users without profiles (e.g. admins testing?), 
-            // we would need to relax the schema. But for now, returning a clear error is better.
-            return res.status(404).json({ message: 'Your customer profile was not found. Please refresh the page to sync your account.' });
+            return res.status(404).json({ message: 'Your customer profile was not found.' });
         }
 
-        // Optional: Find their primary vehicle to display
         let carModel = "Valued Customer";
         if (customer.vehicles && customer.vehicles.length > 0) {
             carModel = `${customer.vehicles[0].make} ${customer.vehicles[0].model} Owner`;
@@ -51,7 +43,7 @@ const createReview = async (req, res) => {
 const getTopReviews = async (req, res) => {
     try {
         const reviews = await Review.find({ isVisible: true })
-            .sort({ rating: -1, createdAt: -1 }) // Highest rating, then newest
+            .sort({ rating: -1, createdAt: -1 })
             .limit(10);
         res.json(reviews);
     } catch (error) {
@@ -64,9 +56,7 @@ const getTopReviews = async (req, res) => {
 // @access  Private (Customer)
 const getMyReviews = async (req, res) => {
     try {
-        const clerkId = req.auth.userId;
-        const customer = await Customer.findOne({ clerkId });
-        
+        const customer = await Customer.findById(req.user.id);
         if (!customer) {
             return res.status(404).json({ message: 'Customer not found' });
         }
@@ -81,14 +71,13 @@ const getMyReviews = async (req, res) => {
     }
 };
 
-// @desc    Get review statistics (count, avg, recent reviewers)
+// @desc    Get review statistics
 // @route   GET /api/reviews/stats
 // @access  Public
 const getReviewStats = async (req, res) => {
     try {
         const totalReviews = await Review.countDocuments({ isVisible: true });
-        
-        // Get 4 most recent reviewers for the avatar stack
+
         const recentReviews = await Review.find({ isVisible: true })
             .sort({ createdAt: -1 })
             .limit(4)

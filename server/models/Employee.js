@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const employeeSchema = new mongoose.Schema({
   clerkId: { type: String, unique: true, sparse: true }, // Links to Clerk Auth
   email: { type: String, required: true, unique: true },
+  password: { type: String }, // Hashed password for JWT Auth
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
   phone: { type: String, required: true },

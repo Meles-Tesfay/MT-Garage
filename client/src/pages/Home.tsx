@@ -161,7 +161,7 @@ const Home = () => {
             </section>
 
             {/* Features / History of Innovation */}
-            <section>
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="text-center mb-16">
                     <motion.div
                         initial={{ opacity: 0, y: 20 }}
@@ -214,7 +214,7 @@ const Home = () => {
             </section>
 
             {/* Our Expertise / Content Section */}
-            <section className="py-20 overflow-hidden">
+            <section className="py-20 overflow-hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="grid lg:grid-cols-2 gap-16 items-center mb-24">
                     <motion.div
                         initial={{ opacity: 0, x: -50 }}
@@ -288,7 +288,7 @@ const Home = () => {
             </section>
 
             {/* Testimonials Carousel */}
-            <section className="bg-white/5 -mx-8 px-8 py-24 relative overflow-hidden">
+            <section className="bg-white/5 py-24 relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-full h-full bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10" />
 
                 <div className="max-w-7xl mx-auto relative z-10">
@@ -347,7 +347,7 @@ const Home = () => {
             </section>
 
             {/* CTA Section */}
-            <section className="text-center py-16">
+            <section className="text-center py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="glass p-12 rounded-3xl border border-primary/20 relative overflow-hidden max-w-5xl mx-auto">
                     <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-primary/10 to-transparent pointer-events-none" />
 

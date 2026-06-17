@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { useAuth, useUser, UserButton } from "@clerk/clerk-react";
-import { dark } from "@clerk/themes";
+import { useAuth } from '../contexts/AuthContext';
+import { Link } from "react-router-dom";
 import { Users, Car, Wrench, DollarSign, Calendar, TrendingUp, Clock, CheckCircle2, Power } from "lucide-react";
 import { toast } from 'react-toastify';
 import { CustomerView } from "../components/CustomerDashboard";
 import { Loader } from "../components/Loader";
+import { getUserRole, isAdmin, canManageReports } from "../utils/roles";
 
 interface DashboardStats {
     totalCustomers: number;
@@ -44,8 +45,8 @@ interface DashboardStats {
 }
 
 const Dashboard = () => {
-    const { user } = useUser();
-    const { getToken } = useAuth();
+    
+    const { token, user } = useAuth();
     const [stats, setStats] = useState<DashboardStats | null>(null);
     const [loading, setLoading] = useState(true);
 
@@ -53,7 +54,6 @@ const Dashboard = () => {
 
     const fetchStats = async () => {
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/dashboard/stats`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -70,13 +70,12 @@ const Dashboard = () => {
 
     useEffect(() => {
         fetchStats();
-    }, [getToken]);
+    }, [token]);
 
     const handleCloseGarage = async () => {
         if (!confirm("Are you sure? This will deactivate ALL employees. Only admins can reverse this manually.")) return;
 
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/employees/close-garage`, {
                 method: 'POST',
                 headers: {
@@ -99,7 +98,6 @@ const Dashboard = () => {
         if (!confirm("Are you sure? This will reactivate ALL employees.")) return;
 
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/employees/open-garage`, {
                 method: 'POST',
                 headers: {
@@ -119,8 +117,12 @@ const Dashboard = () => {
     };
 
     if (loading) return <Loader />;
+    
+    // If stats is still null after loading (API error), initialize it as an empty object
+    // or return an error state. For now, we will pass an empty object to prevent crashes.
+    const safeStats = stats || {} as DashboardStats;
 
-    const role = (user?.publicMetadata?.role as string) || 'Admin';
+    const role = getUserRole(user?.role);
 
     return (
         <div className="space-y-8">
@@ -134,7 +136,7 @@ const Dashboard = () => {
                 </div>
 
                 <div className="flex items-center gap-4">
-                    {role === 'Admin' && (
+                    {isAdmin(role) && (
                         stats?.isGarageOpen ? (
                             <button
                                 onClick={handleCloseGarage}
@@ -154,24 +156,15 @@ const Dashboard = () => {
                         )
                     )}
 
-                    <div className="p-1 rounded-full hover:bg-white/10 transition-colors">
-                        <UserButton
-                            appearance={{
-                                baseTheme: dark,
-                                elements: {
-                                    avatarBox: "w-12 h-12",
-                                    userButtonPopoverCard: "bg-slate-900 border border-white/10 shadow-xl",
-                                    userButtonPopoverFooter: "hidden"
-                                }
-                            }}
-                        />
+                    <div className="w-12 h-12 bg-primary/20 text-primary rounded-full flex items-center justify-center font-bold text-xl border border-primary/50 shadow-xl">
+                        {user?.firstName?.[0]}{user?.lastName?.[0]}
                     </div>
                 </div>
             </div>
 
             {/* Customer vs Employee/Admin View */}
             {role === 'Customer' ? (
-                <CustomerView stats={stats} />
+                <CustomerView stats={stats || {}} />
             ) : (
                 <>
                     {/* Employee: My Assigned Jobs */}
@@ -262,7 +255,7 @@ const Dashboard = () => {
                                     </div>
                                     <span className="text-xs font-medium bg-white/5 px-2 py-1 rounded-lg text-muted-foreground uppercase tracking-wider">Today</span>
                                 </div>
-                                <div className="text-3xl font-bold text-white">${stats?.revenue.daily.toLocaleString()}</div>
+                                <div className="text-3xl font-bold text-white">${stats?.revenue?.daily?.toLocaleString() || 0}</div>
                                 <p className="text-sm text-muted-foreground mt-1">Daily Revenue</p>
                             </div>
 
@@ -273,7 +266,7 @@ const Dashboard = () => {
                                     </div>
                                     <span className="text-xs font-medium bg-white/5 px-2 py-1 rounded-lg text-muted-foreground uppercase tracking-wider">This Month</span>
                                 </div>
-                                <div className="text-3xl font-bold text-white">${stats?.revenue.monthly.toLocaleString()}</div>
+                                <div className="text-3xl font-bold text-white">${stats?.revenue?.monthly?.toLocaleString() || 0}</div>
                                 <p className="text-sm text-muted-foreground mt-1">Monthly Revenue</p>
                             </div>
 
@@ -284,7 +277,7 @@ const Dashboard = () => {
                                     </div>
                                     <span className="text-xs font-medium bg-white/5 px-2 py-1 rounded-lg text-muted-foreground uppercase tracking-wider">All Time</span>
                                 </div>
-                                <div className="text-3xl font-bold text-white">${stats?.revenue.total.toLocaleString()}</div>
+                                <div className="text-3xl font-bold text-white">${stats?.revenue?.total?.toLocaleString() || 0}</div>
                                 <p className="text-sm text-muted-foreground mt-1">Total Revenue</p>
                             </div>
                         </div>
@@ -299,7 +292,7 @@ const Dashboard = () => {
                                     <Users className="w-6 h-6" />
                                 </div>
                                 <div>
-                                    <div className="text-2xl font-bold text-white">{stats?.totalCustomers}</div>
+                                    <div className="text-2xl font-bold text-white">{stats?.totalCustomers || 0}</div>
                                     <div className="text-sm text-muted-foreground">Total Customers</div>
                                 </div>
                             </div>
@@ -308,7 +301,7 @@ const Dashboard = () => {
                                     <Car className="w-6 h-6" />
                                 </div>
                                 <div>
-                                    <div className="text-2xl font-bold text-white">{stats?.totalVehicles}</div>
+                                    <div className="text-2xl font-bold text-white">{stats?.totalVehicles || 0}</div>
                                     <div className="text-sm text-muted-foreground">Total Vehicles</div>
                                 </div>
                             </div>
@@ -317,7 +310,7 @@ const Dashboard = () => {
                                     <Wrench className="w-6 h-6" />
                                 </div>
                                 <div>
-                                    <div className="text-2xl font-bold text-white">{stats?.totalEmployees}</div>
+                                    <div className="text-2xl font-bold text-white">{stats?.totalEmployees || 0}</div>
                                     <div className="text-sm text-muted-foreground">Active Staff</div>
                                 </div>
                             </div>
@@ -330,7 +323,15 @@ const Dashboard = () => {
                                     <CheckCircle2 className="w-5 h-5 text-green-400" />
                                     Recent Completed Works
                                 </div>
-                                <button className="text-xs text-primary hover:text-primary/80 transition-colors">View All</button>
+                                {canManageReports(role) ? (
+                                    <Link to="/reports" className="text-xs text-primary hover:text-primary/80 transition-colors">
+                                        View All
+                                    </Link>
+                                ) : (
+                                    <Link to="/orders" className="text-xs text-primary hover:text-primary/80 transition-colors">
+                                        View All
+                                    </Link>
+                                )}
                             </div>
 
                             <div className="p-6 flex-1">

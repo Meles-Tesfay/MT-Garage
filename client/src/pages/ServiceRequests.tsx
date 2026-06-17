@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Loader } from '../components/Loader';
-import { useAuth, useUser } from '@clerk/clerk-react';
+import { useAuth } from '../contexts/AuthContext';
+import { Navigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { Calendar, User, Clock, AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { getUserRole, isStaff } from '../utils/roles';
 
 interface Order {
     _id: string;
@@ -43,9 +45,9 @@ interface Employee {
 }
 
 const ServiceRequests = () => {
-    const { getToken } = useAuth();
-    const { user } = useUser();
-    // const role = (user?.publicMetadata?.role as string) || 'Customer';
+    const { token, user } = useAuth();
+    
+    const role = getUserRole(user?.role);
 
     const [requests, setRequests] = useState<Order[]>([]);
     const [employees, setEmployees] = useState<Employee[]>([]);
@@ -60,7 +62,6 @@ const ServiceRequests = () => {
     const fetchData = async () => {
         // ... existing fetchData ...
         try {
-            const token = await getToken();
             const headers = { Authorization: `Bearer ${token}` };
 
             const [ordersRes, employeesRes] = await Promise.all([
@@ -90,7 +91,7 @@ const ServiceRequests = () => {
 
     useEffect(() => {
         fetchData();
-    }, [getToken]);
+    }, [token]);
 
     const handleAssign = async (orderId: string) => {
         if (!selectedEmployee) {
@@ -99,7 +100,6 @@ const ServiceRequests = () => {
         }
 
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/orders/${orderId}`, {
                 method: 'PUT',
                 headers: {
@@ -127,6 +127,10 @@ const ServiceRequests = () => {
             toast.error("Error assigning request");
         }
     };
+
+    if (!isStaff(role)) {
+        return <Navigate to="/dashboard" replace />;
+    }
 
     if (loading) return <Loader />;
 

@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
-import { useAuth, useUser } from '@clerk/clerk-react';
-import { Star, Send, MessageSquare } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { Star, Send, MessageSquare, ArrowLeft } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
 
 const Feedback = () => {
-    const { getToken } = useAuth();
-    const { user } = useUser();
+    const { token, user } = useAuth();
     const navigate = useNavigate();
 
     const [rating, setRating] = useState(5);
@@ -17,7 +16,6 @@ const Feedback = () => {
 
     const fetchMyReviews = async () => {
         try {
-            const token = await getToken();
             const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/reviews/my`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -31,14 +29,13 @@ const Feedback = () => {
     };
 
     useEffect(() => {
-        fetchMyReviews();
-    }, [getToken]);
+        if (token) fetchMyReviews();
+    }, [token]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setSubmitting(true);
         try {
-            const token = await getToken();
             const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/reviews`, {
                 method: 'POST',
                 headers: {
@@ -60,9 +57,8 @@ const Feedback = () => {
             toast.success("Thank you for your feedback!");
             setComment('');
             setRating(5);
-            fetchMyReviews(); // Refresh history
-            // navigate('/dashboard'); // Can stay on page now to see history
-        } catch (error: any) { // Type as any to access message
+            fetchMyReviews();
+        } catch (error: any) {
             console.error(error);
             toast.error(error.message || "Failed to submit feedback.");
         } finally {
@@ -72,12 +68,17 @@ const Feedback = () => {
 
     return (
         <div className="p-8 max-w-4xl mx-auto animate-fade-in-up pb-24">
-            <header className="mb-8 text-center">
-                <h1 className="text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
-                    <MessageSquare className="w-8 h-8 text-primary" />
-                    Share Your Experience
-                </h1>
-                <p className="text-muted-foreground">Your feedback helps us provide the best automotive care.</p>
+            <header className="mb-8">
+                <div className="flex items-center gap-4 mb-2">
+                    <button onClick={() => navigate('/dashboard')} className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-white transition-colors">
+                        <ArrowLeft className="w-5 h-5" />
+                    </button>
+                    <h1 className="text-3xl font-bold text-white flex items-center gap-3">
+                        <MessageSquare className="w-8 h-8 text-primary" />
+                        Share Your Experience
+                    </h1>
+                </div>
+                <p className="text-muted-foreground ml-14">Your feedback helps us provide the best automotive care.</p>
             </header>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -86,7 +87,6 @@ const Feedback = () => {
                     <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none -translate-y-1/2 translate-x-1/2" />
 
                     <form onSubmit={handleSubmit} className="relative z-10 space-y-8">
-                        {/* Star Rating */}
                         <div className="flex flex-col items-center gap-4">
                             <label className="text-sm font-bold text-white uppercase tracking-wider">Rate Service</label>
                             <div className="flex gap-2">
@@ -113,7 +113,6 @@ const Feedback = () => {
                             </div>
                         </div>
 
-                        {/* Comment */}
                         <div className="space-y-2">
                             <label className="text-sm font-bold text-white uppercase tracking-wider block">Write a Review</label>
                             <textarea

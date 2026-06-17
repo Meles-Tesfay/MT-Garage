@@ -10,7 +10,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@clerk/clerk-react": "^5.58.1",
     "@clerk/themes": "^2.4.43",
     "axios": "^1.13.2",
     "clsx": "^2.1.1",

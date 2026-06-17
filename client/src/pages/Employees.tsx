@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Search, Plus, Loader2, Play, Pause, Save, Edit2, Trash2, Mail, Phone, Shield } from 'lucide-react';
 import { Loader } from '../components/Loader';
-import { useAuth, useUser } from '@clerk/clerk-react';
+import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
 import Modal from '../components/Modal';
+import { getUserRole, isAdmin, isSuperAdmin, isManager } from '../utils/roles';
+import { Navigate } from 'react-router-dom';
 
 interface Employee {
     _id: string;
@@ -17,18 +19,17 @@ interface Employee {
 }
 
 const Employees = () => {
-    const { getToken } = useAuth();
-    const { user } = useUser();
+    const { token, user } = useAuth();
+    
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
 
-    // Role Check
-    const role = (user?.publicMetadata?.role as string) || 'Admin';
-    const isSuperAdmin = role === 'Super Admin';
-    const isAdmin = role === 'Admin' || isSuperAdmin;
-    const canEdit = role === 'Admin' || role === 'Manager' || isSuperAdmin;
-    const canDelete = isAdmin;
+    const role = getUserRole(user?.role);
+    const superAdmin = isSuperAdmin(role);
+    const admin = isAdmin(role);
+    const canEdit = isManager(role) || superAdmin;
+    const canDelete = admin;
 
     // Form State
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -40,14 +41,14 @@ const Employees = () => {
         lastName: '',
         email: '',
         role: 'Employee' as 'Admin' | 'Manager' | 'Employee' | 'Super Admin',
-        phone: ''
+        phone: '',
+        password: ''
     });
 
     const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
     const fetchEmployees = async () => {
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/employees`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -64,7 +65,7 @@ const Employees = () => {
 
     useEffect(() => {
         fetchEmployees();
-    }, [getToken]);
+    }, [token]);
 
     const handleOpenCreate = () => {
         setEditingId(null);
@@ -87,7 +88,6 @@ const Employees = () => {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setSubmitting(true);
-        const token = await getToken();
 
         try {
             const url = editingId ? `${apiUrl}/employees/${editingId}` : `${apiUrl}/employees`;
@@ -120,7 +120,6 @@ const Employees = () => {
 
     const toggleStatus = async (id: string, currentStatus: boolean) => {
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/employees/${id}`, {
                 method: 'PUT',
                 headers: {
@@ -143,7 +142,6 @@ const Employees = () => {
 
     const changeRole = async (id: string, newRole: string) => {
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/employees/${id}`, {
                 method: 'PUT',
                 headers: {
@@ -168,7 +166,6 @@ const Employees = () => {
         if (!confirm("Are you sure you want to delete this employee? This cannot be undone.")) return;
 
         try {
-            const token = await getToken();
             const res = await fetch(`${apiUrl}/employees/${id}`, {
                 method: 'DELETE',
                 headers: { Authorization: `Bearer ${token}` }
@@ -192,6 +189,10 @@ const Employees = () => {
         emp.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         emp.email.toLowerCase().includes(searchTerm.toLowerCase())
     );
+
+    if (!admin) {
+        return <Navigate to="/dashboard" replace />;
+    }
 
     return (
         <div className="space-y-6">
@@ -271,7 +272,7 @@ const Employees = () => {
                                             <option value="Employee" className="bg-slate-800">Employee</option>
                                             <option value="Manager" className="bg-slate-800">Manager</option>
                                             <option value="Admin" className="bg-slate-800">Admin</option>
-                                            {isSuperAdmin && <option value="Super Admin" className="bg-slate-800">Super Admin</option>}
+                                            {superAdmin && <option value="Super Admin" className="bg-slate-800">Super Admin</option>}
                                         </select>
                                     </td>
                                     <td className="px-6 py-4">
@@ -377,6 +378,19 @@ const Employees = () => {
                             />
                         </div>
                     </div>
+                    {!editingId && (
+                        <div>
+                            <label className="block text-sm font-medium text-muted-foreground mb-1">Temporary Password</label>
+                            <input
+                                required
+                                type="text"
+                                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-white focus:border-primary focus:outline-none"
+                                value={formData.password}
+                                onChange={e => setFormData({ ...formData, password: e.target.value })}
+                                placeholder="Enter an initial password"
+                            />
+                        </div>
+                    )}
                     <div>
                         <label className="block text-sm font-medium text-muted-foreground mb-1">Role</label>
                         <div className="relative">

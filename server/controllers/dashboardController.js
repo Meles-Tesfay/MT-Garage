@@ -19,89 +19,82 @@ exports.getStats = async (req, res) => {
         const isGarageOpen = activeEmployeeCount > 0;
 
         // --- Financial Stats ---
-        
-        // 1. Total Revenue (Sum of ALL completed orders)
         const totalRevenueStats = await Order.aggregate([
             { $match: { status: 'Completed' } },
             { $group: { _id: null, total: { $sum: "$totalPrice" } } }
         ]);
         const totalRevenue = totalRevenueStats.length > 0 ? totalRevenueStats[0].total : 0;
 
-        // 2. Monthly Revenue (Completed orders in current month)
         const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
         const monthlyRevenueStats = await Order.aggregate([
-            { 
-                $match: { 
-                    status: 'Completed',
-                    updatedAt: { $gte: startOfMonth }
-                } 
-            },
+            { $match: { status: 'Completed', updatedAt: { $gte: startOfMonth } } },
             { $group: { _id: null, total: { $sum: "$totalPrice" } } }
         ]);
         const monthlyRevenue = monthlyRevenueStats.length > 0 ? monthlyRevenueStats[0].total : 0;
 
-        // 3. Daily Revenue (Completed orders today)
         const startOfDay = new Date();
-        startOfDay.setHours(0,0,0,0);
+        startOfDay.setHours(0, 0, 0, 0);
         const dailyRevenueStats = await Order.aggregate([
-            { 
-                $match: { 
-                    status: 'Completed',
-                    updatedAt: { $gte: startOfDay }
-                } 
-            },
+            { $match: { status: 'Completed', updatedAt: { $gte: startOfDay } } },
             { $group: { _id: null, total: { $sum: "$totalPrice" } } }
         ]);
         const dailyRevenue = dailyRevenueStats.length > 0 ? dailyRevenueStats[0].total : 0;
 
-        // 4. Recent Completed Works
         const recentCompleted = await Order.find({ status: 'Completed' })
             .sort({ updatedAt: -1 })
             .limit(5)
             .select('title totalPrice updatedAt customer vehicleSnapshot')
             .populate('customer', 'firstName lastName');
 
-        // 5. My Active Jobs (For Employees)
+        // 5. My Active Jobs — use MongoDB _id from JWT (req.user.id)
         let myActiveOrders = [];
         let myCompletedOrders = [];
+        let customerId = null;
+        let myVehicles = [];
 
-        if (req.auth && req.auth.userId) {
-            const employee = await Employee.findOne({ clerkId: req.auth.userId });
-            const customer = await Customer.findOne({ clerkId: req.auth.userId });
-            
-            if (employee) {
-                myActiveOrders = await Order.find({ 
-                    employee: employee._id, 
-                    status: { $nin: ['Completed', 'Cancelled'] } 
+        if (req.user && req.user.id) {
+            const userId = req.user.id;
+            const role = req.user.role;
+
+            if (role && role !== 'Customer') {
+                // It's an employee — find by _id
+                myActiveOrders = await Order.find({
+                    employee: userId,
+                    status: { $nin: ['Completed', 'Cancelled'] }
                 })
                 .sort({ updatedAt: -1 })
                 .select('title status vehicleSnapshot customer estimatedTime dates')
                 .populate('customer', 'firstName lastName');
 
                 myCompletedOrders = await Order.find({
-                    employee: employee._id,
+                    employee: userId,
                     status: { $in: ['Completed', 'Cancelled'] }
                 })
                 .sort({ updatedAt: -1 })
-                .limit(10) // Limit to last 10
+                .limit(10)
                 .select('title status vehicleSnapshot customer updatedAt totalPrice')
                 .populate('customer', 'firstName lastName');
-            } else if (customer) {
-                // Logic for Customers
-                myActiveOrders = await Order.find({ 
-                    customer: customer._id, 
-                    status: { $nin: ['Completed', 'Cancelled'] } 
-                })
-                .sort({ updatedAt: -1 })
-                .select('title status vehicleSnapshot estimatedTime dates totalPrice')
-                .populate('vehicleSnapshot'); // If populated
+            } else {
+                // It's a customer — find by _id
+                const customer = await Customer.findById(userId);
+                if (customer) {
+                    customerId = customer._id;
+                    myVehicles = customer.vehicles || [];
 
-                myCompletedOrders = await Order.find({
-                    customer: customer._id,
-                    status: { $in: ['Completed', 'Cancelled'] }
-                })
-                .sort({ updatedAt: -1 })
-                .select('title status vehicleSnapshot updatedAt totalPrice');
+                    myActiveOrders = await Order.find({
+                        customer: customer._id,
+                        status: { $nin: ['Completed', 'Cancelled'] }
+                    })
+                    .sort({ updatedAt: -1 })
+                    .select('title status vehicleSnapshot estimatedTime dates totalPrice');
+
+                    myCompletedOrders = await Order.find({
+                        customer: customer._id,
+                        status: { $in: ['Completed', 'Cancelled'] }
+                    })
+                    .sort({ updatedAt: -1 })
+                    .select('title status vehicleSnapshot updatedAt totalPrice');
+                }
             }
         }
 
@@ -117,8 +110,8 @@ exports.getStats = async (req, res) => {
             recentCompleted,
             myActiveOrders,
             myCompletedOrders,
-            customerId: (await Customer.findOne({ clerkId: req.auth?.userId }))?._id,
-            myVehicles: (await Customer.findOne({ clerkId: req.auth?.userId }))?.vehicles || [],
+            customerId,
+            myVehicles,
             isGarageOpen
         });
     } catch (error) {

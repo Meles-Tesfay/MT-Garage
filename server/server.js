@@ -18,15 +18,19 @@ const serviceRoutes = require('./routes/serviceRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const employeeRoutes = require('./routes/employeeRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
-const inventoryRoutes = require('./routes/inventoryRoutes'); // Import
+const inventoryRoutes = require('./routes/inventoryRoutes');
+const reportRoutes = require('./routes/reportRoutes');
+const authRoutes = require('./routes/authRoutes');
 
+app.use('/api/auth', authRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/services', serviceRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/employees', employeeRoutes);
 app.use('/api/dashboard', dashboardRoutes);
-app.use('/api/inventory', inventoryRoutes); // Use
-app.use('/api/reviews', require('./routes/reviewRoutes')); // Reviews
+app.use('/api/inventory', inventoryRoutes);
+app.use('/api/reports', reportRoutes);
+app.use('/api/reviews', require('./routes/reviewRoutes'));
 
 app.get('/', (req, res) => {
   res.send('API is running...');
@@ -57,3 +61,5 @@ if (require.main === module) {
     // Ensure DB connects even in serverless
     connectDB();
 }
+
+// Trigger restart v3

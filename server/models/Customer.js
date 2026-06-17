@@ -20,6 +20,7 @@ const vehicleSchema = new mongoose.Schema({
 const customerSchema = new mongoose.Schema({
   clerkId: { type: String, unique: true, sparse: true }, // Links to Clerk Auth
   email: { type: String, required: true, unique: true },
+  password: { type: String }, // Hashed password for JWT Auth
   phone: { type: String, required: true },
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
